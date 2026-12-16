@@ -30,3 +30,6 @@ npm-debug.log*
 
 # Dokumen ekstraksi sementara lokal
 srs_extracted.txt
+
+# Vercel
+.vercel
