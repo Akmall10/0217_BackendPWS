@@ -1,13 +1,14 @@
 {
   "name": "plantcare-backend",
   "version": "1.0.0",
-  "description": "PlantCare v1.1 Backend REST API",
+  "description": "PlantCare v1.1 Backend REST API (Express, Sequelize, PostgreSQL)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node src/seed.js",
-    "verify": "node scripts/verify-backend.js"
+    "verify": "node scripts/verify-backend.js",
+    "test": "node --test tests/swagger.test.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
@@ -15,6 +16,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
-    "pg": "^8.11.3"
+    "pg": "^8.11.3",
+    "sequelize": "^6.37.8"
   }
 }

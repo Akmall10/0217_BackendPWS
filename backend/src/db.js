@@ -1,21 +1,33 @@
-const { Pool } = require('pg');
+const { Sequelize } = require('sequelize');
+const pg = require('pg');
+const fs = require('fs');
+const path = require('path');
 require('dotenv').config();
 
-const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Konfigurasi koneksi dibaca dari DATABASE_URL (lokal maupun Supabase).
+// Parameter sslmode dihapus dari URL karena SSL diatur lewat dialectOptions.
+function buildConnectionUrl() {
+    const raw = process.env.DATABASE_URL || 'postgres://postgres@localhost:5432/plantcare';
+    const url = new URL(raw);
+    url.searchParams.delete('sslmode');
+    return url.toString();
+}
+
+const sequelize = new Sequelize(buildConnectionUrl(), {
+    dialect: 'postgres',
+    dialectModule: pg,
+    logging: false,
+    define: { timestamps: false },
+    dialectOptions: isProduction ? { ssl: { require: true, rejectUnauthorized: false } } : {}
 });
 
-pool.on('connect', () => {
-    console.log('Connected to PostgreSQL database');
-});
+// Membuat tabel dari schema.sql (idempotent: CREATE TABLE IF NOT EXISTS).
+// DDL dipertahankan agar constraint CHECK, UNIQUE, dan ON DELETE tetap sesuai ERD.
+async function syncSchema() {
+    const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    await sequelize.query(schemaSql);
+}
 
-pool.on('error', (err) => {
-    console.error('Unexpected error on idle PostgreSQL client', err);
-    process.exit(-1);
-});
-
-module.exports = {
-    query: (text, params) => pool.query(text, params),
-    pool
-};
+module.exports = { sequelize, syncSchema };
