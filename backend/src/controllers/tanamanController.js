@@ -1,45 +1,41 @@
-const db = require('../db');
+const { Op, col } = require('sequelize');
+const { Tanaman, Kategori, User, JadwalPerawatan, JenisPerawatan, JurnalPertumbuhan } = require('../models');
 const { todayWIB, adminReadOnly } = require('../utils/helpers');
+
+// Mengembalikan pesan galat validasi, atau null bila body valid (TAN-01, TAN-04).
+function validate(body) {
+    const { kategori_id, nama, tanggal_tanam, jumlah } = body;
+    if (!kategori_id || !nama || !tanggal_tanam || !jumlah) return 'Kategori, nama, tanggal tanam, dan jumlah wajib diisi';
+    if (nama.length > 100) return 'Nama tanaman maksimal 100 karakter';
+    if (Number(jumlah) < 1) return 'Jumlah tanaman minimal 1';
+    // Tanggal tanam tidak boleh di masa depan (WIB, UTC+7)
+    if (String(tanggal_tanam).slice(0, 10) > todayWIB()) return 'Tanggal tanam tidak boleh di masa depan';
+    return null;
+}
 
 async function getAll(req, res) {
     try {
         const { search, kategori_id } = req.query;
         const { userId, role } = req.user;
 
-        let query = `
-            SELECT t.*, k.nama AS kategori_nama, u.nama AS owner_nama
-            FROM tanaman t
-            JOIN kategori k ON t.kategori_id = k.id
-            JOIN users u ON t.user_id = u.id
-            WHERE 1=1
-        `;
-        let params = [];
-        let paramIndex = 1;
-
-        if (role !== 'admin') {
-            query += ` AND t.user_id = $${paramIndex++}`;
-            params.push(userId);
-        }
-
+        const where = {};
+        if (role !== 'admin') where.user_id = userId;
         if (search) {
-            query += ` AND (t.nama ILIKE $${paramIndex} OR t.nama_latin ILIKE $${paramIndex})`;
-            params.push(`%${search}%`);
-            paramIndex++;
+            where[Op.or] = [{ nama: { [Op.iLike]: `%${search}%` } }, { nama_latin: { [Op.iLike]: `%${search}%` } }];
         }
+        if (kategori_id) where.kategori_id = kategori_id;
 
-        if (kategori_id) {
-            query += ` AND t.kategori_id = $${paramIndex++}`;
-            params.push(kategori_id);
-        }
-
-        query += ' ORDER BY t.created_at DESC';
-
-        const result = await db.query(query, params);
-        return res.status(200).json({
-            success: true,
-            message: 'Daftar tanaman berhasil diambil',
-            data: result.rows
+        const rows = await Tanaman.findAll({
+            attributes: { include: [[col('kategori.nama'), 'kategori_nama'], [col('owner.nama'), 'owner_nama']] },
+            include: [
+                { model: Kategori, as: 'kategori', attributes: [], required: true },
+                { model: User, as: 'owner', attributes: [], required: true }
+            ],
+            where,
+            order: [['created_at', 'DESC']]
         });
+
+        return res.status(200).json({ success: true, message: 'Daftar tanaman berhasil diambil', data: rows });
     } catch (err) {
         console.error('Get tanaman error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -51,46 +47,42 @@ async function getById(req, res) {
         const { id } = req.params;
         const { userId, role } = req.user;
 
-        const query = `
-            SELECT t.*, k.nama AS kategori_nama, k.kebutuhan_cahaya, u.nama AS owner_nama
-            FROM tanaman t
-            JOIN kategori k ON t.kategori_id = k.id
-            JOIN users u ON t.user_id = u.id
-            WHERE t.id = $1
-        `;
-        const result = await db.query(query, [id]);
-        if (result.rows.length === 0) {
+        const row = await Tanaman.findOne({
+            attributes: {
+                include: [
+                    [col('kategori.nama'), 'kategori_nama'],
+                    [col('kategori.kebutuhan_cahaya'), 'kebutuhan_cahaya'],
+                    [col('owner.nama'), 'owner_nama']
+                ]
+            },
+            include: [
+                { model: Kategori, as: 'kategori', attributes: [], required: true },
+                { model: User, as: 'owner', attributes: [], required: true }
+            ],
+            where: { id }
+        });
+        if (!row) {
             return res.status(404).json({ success: false, message: 'Tanaman tidak ditemukan', data: null });
         }
 
-        const tanaman = result.rows[0];
-        if (role !== 'admin' && tanaman.user_id !== userId) {
+        if (role !== 'admin' && row.user_id !== userId) {
             return res.status(403).json({ success: false, message: 'Akses ditolak. Anda tidak memiliki izin atas tanaman ini.', data: null });
         }
 
         // Ambil jadwal perawatan dan jurnal pertumbuhan terkait (TAN-03)
-        const jadwalRes = await db.query(`
-            SELECT j.*, jp.nama AS jenis_perawatan_nama, jp.satuan
-            FROM jadwal_perawatan j
-            JOIN jenis_perawatan jp ON j.jenis_perawatan_id = jp.id
-            WHERE j.tanaman_id = $1
-            ORDER BY j.tanggal_berikutnya ASC
-        `, [id]);
-
-        const jurnalRes = await db.query(`
-            SELECT * FROM jurnal_pertumbuhan
-            WHERE tanaman_id = $1
-            ORDER BY tanggal DESC
-        `, [id]);
-
-        tanaman.jadwal = jadwalRes.rows;
-        tanaman.jurnal = jurnalRes.rows;
-
-        return res.status(200).json({
-            success: true,
-            message: 'Detail tanaman berhasil diambil',
-            data: tanaman
+        const jadwal = await JadwalPerawatan.findAll({
+            attributes: { include: [[col('jenisPerawatan.nama'), 'jenis_perawatan_nama'], [col('jenisPerawatan.satuan'), 'satuan']] },
+            include: [{ model: JenisPerawatan, as: 'jenisPerawatan', attributes: [], required: true }],
+            where: { tanaman_id: id },
+            order: [['tanggal_berikutnya', 'ASC']]
         });
+        const jurnal = await JurnalPertumbuhan.findAll({ where: { tanaman_id: id }, order: [['tanggal', 'DESC']] });
+
+        const tanaman = row.toJSON();
+        tanaman.jadwal = jadwal.map((j) => j.toJSON());
+        tanaman.jurnal = jurnal.map((j) => j.toJSON());
+
+        return res.status(200).json({ success: true, message: 'Detail tanaman berhasil diambil', data: tanaman });
     } catch (err) {
         console.error('Get tanaman by id error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -99,43 +91,32 @@ async function getById(req, res) {
 
 async function create(req, res) {
     try {
-        console.log('[PlantCareBackend] POST /api/tanaman body:', req.body, 'user:', req.user);
         const { kategori_id, nama, nama_latin, tanggal_tanam, lokasi, jumlah, catatan } = req.body;
         const { userId, role } = req.user;
         if (role === 'admin') return adminReadOnly(res);
 
-        if (!kategori_id || !nama || !tanggal_tanam || !jumlah) {
-            console.log('[PlantCareBackend] POST /api/tanaman validation failed: missing required fields');
-            return res.status(400).json({ success: false, message: 'Kategori, nama, tanggal tanam, dan jumlah wajib diisi', data: null });
-        }
-        if (nama.length > 100) {
-            return res.status(400).json({ success: false, message: 'Nama tanaman maksimal 100 karakter', data: null });
-        }
-        if (Number(jumlah) < 1) {
-            return res.status(400).json({ success: false, message: 'Jumlah tanaman minimal 1', data: null });
+        const invalid = validate(req.body);
+        if (invalid) {
+            return res.status(400).json({ success: false, message: invalid, data: null });
         }
 
-        // Validasi tanggal tanam tidak boleh di masa depan (WIB, UTC+7)
-        if (String(tanggal_tanam).slice(0, 10) > todayWIB()) {
-            return res.status(400).json({ success: false, message: 'Tanggal tanam tidak boleh di masa depan', data: null });
-        }
-
-        const catCheck = await db.query('SELECT * FROM kategori WHERE id = $1', [kategori_id]);
-        if (catCheck.rows.length === 0) {
+        const kategori = await Kategori.findByPk(kategori_id);
+        if (!kategori) {
             return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan', data: null });
         }
 
-        const result = await db.query(
-            `INSERT INTO tanaman (user_id, kategori_id, nama, nama_latin, tanggal_tanam, lokasi, jumlah, catatan)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-            [userId, kategori_id, nama, nama_latin || '', tanggal_tanam, lokasi || '', jumlah, catatan || '']
-        );
-
-        return res.status(201).json({
-            success: true,
-            message: 'Tanaman berhasil ditambahkan',
-            data: result.rows[0]
+        const created = await Tanaman.create({
+            user_id: userId,
+            kategori_id,
+            nama,
+            nama_latin: nama_latin || '',
+            tanggal_tanam,
+            lokasi: lokasi || '',
+            jumlah,
+            catatan: catatan || ''
         });
+
+        return res.status(201).json({ success: true, message: 'Tanaman berhasil ditambahkan', data: created });
     } catch (err) {
         console.error('Create tanaman error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -149,45 +130,35 @@ async function update(req, res) {
         const { userId, role } = req.user;
         if (role === 'admin') return adminReadOnly(res);
 
-        const check = await db.query('SELECT * FROM tanaman WHERE id = $1', [id]);
-        if (check.rows.length === 0) {
+        const tanaman = await Tanaman.findByPk(id);
+        if (!tanaman) {
             return res.status(404).json({ success: false, message: 'Tanaman tidak ditemukan', data: null });
         }
-
-        const tanaman = check.rows[0];
         if (tanaman.user_id !== userId) {
             return res.status(403).json({ success: false, message: 'Akses ditolak. Anda tidak memiliki izin mengubah tanaman ini.', data: null });
         }
 
-        if (!kategori_id || !nama || !tanggal_tanam || !jumlah) {
-            return res.status(400).json({ success: false, message: 'Kategori, nama, tanggal tanam, dan jumlah wajib diisi', data: null });
-        }
-        if (nama.length > 100) {
-            return res.status(400).json({ success: false, message: 'Nama tanaman maksimal 100 karakter', data: null });
-        }
-        if (Number(jumlah) < 1) {
-            return res.status(400).json({ success: false, message: 'Jumlah tanaman minimal 1', data: null });
-        }
-        if (String(tanggal_tanam).slice(0, 10) > todayWIB()) {
-            return res.status(400).json({ success: false, message: 'Tanggal tanam tidak boleh di masa depan', data: null });
+        const invalid = validate(req.body);
+        if (invalid) {
+            return res.status(400).json({ success: false, message: invalid, data: null });
         }
 
-        const catCheck = await db.query('SELECT * FROM kategori WHERE id = $1', [kategori_id]);
-        if (catCheck.rows.length === 0) {
+        const kategori = await Kategori.findByPk(kategori_id);
+        if (!kategori) {
             return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan', data: null });
         }
 
-        const result = await db.query(
-            `UPDATE tanaman SET kategori_id = $1, nama = $2, nama_latin = $3, tanggal_tanam = $4, lokasi = $5, jumlah = $6, catatan = $7
-             WHERE id = $8 RETURNING *`,
-            [kategori_id, nama, nama_latin || '', tanggal_tanam, lokasi || '', jumlah, catatan || '', id]
-        );
-
-        return res.status(200).json({
-            success: true,
-            message: 'Tanaman berhasil diubah',
-            data: result.rows[0]
+        await tanaman.update({
+            kategori_id,
+            nama,
+            nama_latin: nama_latin || '',
+            tanggal_tanam,
+            lokasi: lokasi || '',
+            jumlah,
+            catatan: catatan || ''
         });
+
+        return res.status(200).json({ success: true, message: 'Tanaman berhasil diubah', data: tanaman });
     } catch (err) {
         console.error('Update tanaman error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -200,32 +171,21 @@ async function remove(req, res) {
         const { userId, role } = req.user;
         if (role === 'admin') return adminReadOnly(res);
 
-        const check = await db.query('SELECT * FROM tanaman WHERE id = $1', [id]);
-        if (check.rows.length === 0) {
+        const tanaman = await Tanaman.findByPk(id);
+        if (!tanaman) {
             return res.status(404).json({ success: false, message: 'Tanaman tidak ditemukan', data: null });
         }
-
-        const tanaman = check.rows[0];
         if (tanaman.user_id !== userId) {
             return res.status(403).json({ success: false, message: 'Akses ditolak. Anda tidak memiliki izin menghapus tanaman ini.', data: null });
         }
 
-        await db.query('DELETE FROM tanaman WHERE id = $1', [id]);
-        return res.status(200).json({
-            success: true,
-            message: 'Tanaman dan data terkait berhasil dihapus',
-            data: null
-        });
+        // Jadwal dan jurnal terkait ikut terhapus oleh ON DELETE CASCADE di basis data (TAN-05)
+        await tanaman.destroy();
+        return res.status(200).json({ success: true, message: 'Tanaman dan data terkait berhasil dihapus', data: null });
     } catch (err) {
         console.error('Delete tanaman error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
     }
 }
 
-module.exports = {
-    getAll,
-    getById,
-    create,
-    update,
-    remove
-};
+module.exports = { getAll, getById, create, update, remove };

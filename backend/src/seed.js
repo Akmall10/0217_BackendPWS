@@ -1,23 +1,17 @@
-const db = require('./db');
 const bcrypt = require('bcrypt');
-const fs = require('fs');
-const path = require('path');
+const { User, Kategori, JenisPerawatan, sequelize, syncSchema } = require('./models');
 
 async function seedDatabase() {
     try {
         console.log('Running database schema and seeding...');
-        const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-        await db.query(schemaSql);
+        await syncSchema();
 
         // Seed Admin user (AUTH-08)
         const adminEmail = 'admin@plantcare.com';
-        const adminCheck = await db.query('SELECT * FROM users WHERE email = $1', [adminEmail]);
-        if (adminCheck.rows.length === 0) {
+        const adminExists = await User.findOne({ where: { email: adminEmail } });
+        if (!adminExists) {
             const hashedPassword = await bcrypt.hash('admin123', 10);
-            await db.query(
-                'INSERT INTO users (nama, email, password_hash, role) VALUES ($1, $2, $3, $4)',
-                ['Administrator', adminEmail, hashedPassword, 'admin']
-            );
+            await User.create({ nama: 'Administrator', email: adminEmail, password_hash: hashedPassword, role: 'admin' });
             console.log('Admin user seeded: admin@plantcare.com');
         }
 
@@ -28,40 +22,31 @@ async function seedDatabase() {
             { nama: 'Memangkas', satuan: 'helai/cabang', deskripsi: 'Membuang daun atau cabang yang mati atau berpenyakit' },
             { nama: 'Mengganti Media Tanam', satuan: 'pot', deskripsi: 'Penyegaran media tanam dan pemeriksaan akar' }
         ];
-
         for (const jp of defaultJenisPerawatan) {
-            const exists = await db.query('SELECT * FROM jenis_perawatan WHERE nama = $1', [jp.nama]);
-            if (exists.rows.length === 0) {
-                await db.query(
-                    'INSERT INTO jenis_perawatan (nama, satuan, deskripsi) VALUES ($1, $2, $3)',
-                    [jp.nama, jp.satuan, jp.deskripsi]
-                );
-            }
+            await JenisPerawatan.findOrCreate({ where: { nama: jp.nama }, defaults: jp });
         }
         console.log('Jenis perawatan seeded successfully.');
 
         // Seed default kategori jika masih kosong
-        const catCheck = await db.query('SELECT * FROM kategori LIMIT 1');
-        if (catCheck.rows.length === 0) {
-            await db.query(
-                'INSERT INTO kategori (nama, deskripsi, kebutuhan_cahaya) VALUES ($1, $2, $3)',
-                ['Tanaman Hias Daun', 'Tanaman yang dinikmati keindahan daunnya', 'sedang']
-            );
-            await db.query(
-                'INSERT INTO kategori (nama, deskripsi, kebutuhan_cahaya) VALUES ($1, $2, $3)',
-                ['Tanaman Hias Bunga', 'Tanaman yang menghasilkan bunga indah', 'tinggi']
-            );
+        if ((await Kategori.count()) === 0) {
+            await Kategori.bulkCreate([
+                { nama: 'Tanaman Hias Daun', deskripsi: 'Tanaman yang dinikmati keindahan daunnya', kebutuhan_cahaya: 'sedang' },
+                { nama: 'Tanaman Hias Bunga', deskripsi: 'Tanaman yang menghasilkan bunga indah', kebutuhan_cahaya: 'tinggi' }
+            ]);
             console.log('Default categories seeded.');
         }
 
         console.log('Seeding completed.');
     } catch (err) {
         console.error('Error seeding database:', err);
+        throw err;
     }
 }
 
 if (require.main === module) {
-    seedDatabase().finally(() => db.pool.end());
+    seedDatabase()
+        .catch(() => { process.exitCode = 1; })
+        .finally(() => sequelize.close());
 }
 
 module.exports = seedDatabase;

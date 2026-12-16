@@ -1,25 +1,30 @@
-const db = require('../db');
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { Op, where, fn, col } = require('sequelize');
+const { User, RefreshToken } = require('../models');
 
 const ACCESS_TOKEN_EXPIRY = '15m';
 const REFRESH_TOKEN_EXPIRY = '7d';
+const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Format email valid: ada satu "@", domain, dan titik pada domain. Domain bebas (tidak dibatasi).
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function generateTokens(user) {
-    const accessToken = jwt.sign(
-        { userId: user.id, email: user.email, role: user.role },
-        process.env.JWT_SECRET,
-        { expiresIn: ACCESS_TOKEN_EXPIRY }
-    );
-    const refreshToken = jwt.sign(
-        { userId: user.id, email: user.email, role: user.role },
-        process.env.JWT_REFRESH_SECRET,
-        { expiresIn: REFRESH_TOKEN_EXPIRY }
-    );
+    const payload = { userId: user.id, email: user.email, role: user.role };
+    const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: ACCESS_TOKEN_EXPIRY });
+    // jwtid membuat setiap refresh token unik, sehingga dua login dalam detik yang sama
+    // tidak lagi menabrak constraint UNIQUE pada refresh_tokens.token.
+    const refreshToken = jwt.sign(payload, process.env.JWT_REFRESH_SECRET, {
+        expiresIn: REFRESH_TOKEN_EXPIRY,
+        jwtid: crypto.randomUUID()
+    });
     return { accessToken, refreshToken };
+}
+
+function findByEmail(email) {
+    return User.findOne({ where: where(fn('LOWER', col('email')), email) });
 }
 
 async function register(req, res) {
@@ -36,35 +41,32 @@ async function register(req, res) {
             return res.status(400).json({ success: false, message: 'Password minimal 8 karakter', data: null });
         }
 
-        const existing = await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [email]);
-        if (existing.rows.length > 0) {
+        const existing = await findByEmail(email);
+        if (existing) {
             return res.status(409).json({ success: false, message: 'Email sudah terdaftar', data: null });
         }
 
         const password_hash = await bcrypt.hash(password, 10);
-        const result = await db.query(
-            'INSERT INTO users (nama, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id, nama, email, role, created_at',
-            [nama, email, password_hash, 'user']
-        );
+        const created = await User.create({ nama, email, password_hash, role: 'user' });
+        const newUser = {
+            id: created.id,
+            nama: created.nama,
+            email: created.email,
+            role: created.role,
+            created_at: created.created_at
+        };
 
-        const newUser = result.rows[0];
         const tokens = generateTokens(newUser);
-
-        // Simpan refresh token
-        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-        await db.query(
-            'INSERT INTO refresh_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)',
-            [newUser.id, tokens.refreshToken, expiresAt]
-        );
+        await RefreshToken.create({
+            user_id: newUser.id,
+            token: tokens.refreshToken,
+            expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL_MS)
+        });
 
         return res.status(201).json({
             success: true,
             message: 'Registrasi berhasil',
-            data: {
-                user: newUser,
-                accessToken: tokens.accessToken,
-                refreshToken: tokens.refreshToken
-            }
+            data: { user: newUser, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }
         });
     } catch (err) {
         console.error('Register error:', err);
@@ -83,34 +85,29 @@ async function login(req, res) {
             return res.status(400).json({ success: false, message: 'Format email tidak valid', data: null });
         }
 
-        const result = await db.query('SELECT * FROM users WHERE LOWER(email) = $1', [email]);
-        if (result.rows.length === 0) {
+        const user = await findByEmail(email);
+        if (!user) {
             return res.status(401).json({ success: false, message: 'Email atau password salah', data: null });
         }
 
-        const user = result.rows[0];
         const match = await bcrypt.compare(password, user.password_hash);
         if (!match) {
             return res.status(401).json({ success: false, message: 'Email atau password salah', data: null });
         }
 
         const tokens = generateTokens(user);
-        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-        await db.query(
-            'INSERT INTO refresh_tokens (user_id, token, expires_at) VALUES ($1, $2, $3)',
-            [user.id, tokens.refreshToken, expiresAt]
-        );
+        await RefreshToken.create({
+            user_id: user.id,
+            token: tokens.refreshToken,
+            expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL_MS)
+        });
 
-        const { password_hash, ...userWithoutPassword } = user;
+        const { password_hash, ...userWithoutPassword } = user.toJSON();
 
         return res.status(200).json({
             success: true,
             message: 'Login berhasil',
-            data: {
-                user: userWithoutPassword,
-                accessToken: tokens.accessToken,
-                refreshToken: tokens.refreshToken
-            }
+            data: { user: userWithoutPassword, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }
         });
     } catch (err) {
         console.error('Login error:', err);
@@ -125,33 +122,33 @@ async function refreshToken(req, res) {
             return res.status(400).json({ success: false, message: 'Refresh token wajib diisi', data: null });
         }
 
-        const tokenRecord = await db.query('SELECT * FROM refresh_tokens WHERE token = $1 AND revoked = FALSE', [refreshToken]);
-        if (tokenRecord.rows.length === 0) {
+        const tokenRecord = await RefreshToken.findOne({ where: { token: refreshToken, revoked: false } });
+        if (!tokenRecord) {
             return res.status(403).json({ success: false, message: 'Refresh token tidak valid atau sudah dicabut', data: null });
         }
 
-        jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET, async (err, decoded) => {
-            if (err) {
-                return res.status(403).json({ success: false, message: 'Refresh token kedaluwarsa', data: null });
-            }
+        let decoded;
+        try {
+            decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+        } catch (err) {
+            return res.status(403).json({ success: false, message: 'Refresh token kedaluwarsa', data: null });
+        }
 
-            const userRes = await db.query('SELECT id, nama, email, role FROM users WHERE id = $1', [decoded.userId]);
-            if (userRes.rows.length === 0) {
-                return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan', data: null });
-            }
+        const user = await User.findByPk(decoded.userId, { attributes: ['id', 'nama', 'email', 'role'] });
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan', data: null });
+        }
 
-            const user = userRes.rows[0];
-            const newAccessToken = jwt.sign(
-                { userId: user.id, email: user.email, role: user.role },
-                process.env.JWT_SECRET,
-                { expiresIn: ACCESS_TOKEN_EXPIRY }
-            );
+        const newAccessToken = jwt.sign(
+            { userId: user.id, email: user.email, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: ACCESS_TOKEN_EXPIRY }
+        );
 
-            return res.status(200).json({
-                success: true,
-                message: 'Token berhasil diperbarui',
-                data: { accessToken: newAccessToken }
-            });
+        return res.status(200).json({
+            success: true,
+            message: 'Token berhasil diperbarui',
+            data: { accessToken: newAccessToken }
         });
     } catch (err) {
         console.error('Refresh token error:', err);
@@ -163,7 +160,7 @@ async function logout(req, res) {
     try {
         const { refreshToken } = req.body;
         if (refreshToken) {
-            await db.query('UPDATE refresh_tokens SET revoked = TRUE WHERE token = $1', [refreshToken]);
+            await RefreshToken.update({ revoked: true }, { where: { token: refreshToken } });
         }
         return res.status(200).json({ success: true, message: 'Logout berhasil', data: null });
     } catch (err) {
@@ -172,9 +169,4 @@ async function logout(req, res) {
     }
 }
 
-module.exports = {
-    register,
-    login,
-    refreshToken,
-    logout
-};
+module.exports = { register, login, refreshToken, logout };

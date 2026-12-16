@@ -1,23 +1,24 @@
-const db = require('../db');
+const { Op } = require('sequelize');
+const { Kategori, Tanaman } = require('../models');
+
+const CAHAYA = ['rendah', 'sedang', 'tinggi'];
+
+function validate(body) {
+    const { nama, kebutuhan_cahaya } = body;
+    if (!nama || !kebutuhan_cahaya) return 'Nama dan kebutuhan cahaya wajib diisi';
+    if (nama.length > 50) return 'Nama kategori maksimal 50 karakter';
+    if (!CAHAYA.includes(kebutuhan_cahaya)) return 'Kebutuhan cahaya harus rendah, sedang, atau tinggi';
+    return null;
+}
 
 async function getAll(req, res) {
     try {
         const { search } = req.query;
-        let query = 'SELECT * FROM kategori';
-        let params = [];
-
-        if (search) {
-            query += ' WHERE nama ILIKE $1 OR deskripsi ILIKE $1';
-            params.push(`%${search}%`);
-        }
-        query += ' ORDER BY nama ASC';
-
-        const result = await db.query(query, params);
-        return res.status(200).json({
-            success: true,
-            message: 'Daftar kategori berhasil diambil',
-            data: result.rows
-        });
+        const where = search
+            ? { [Op.or]: [{ nama: { [Op.iLike]: `%${search}%` } }, { deskripsi: { [Op.iLike]: `%${search}%` } }] }
+            : undefined;
+        const rows = await Kategori.findAll({ where, order: [['nama', 'ASC']] });
+        return res.status(200).json({ success: true, message: 'Daftar kategori berhasil diambil', data: rows });
     } catch (err) {
         console.error('Get kategori error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -27,31 +28,18 @@ async function getAll(req, res) {
 async function create(req, res) {
     try {
         const { nama, deskripsi, kebutuhan_cahaya } = req.body;
-        if (!nama || !kebutuhan_cahaya) {
-            return res.status(400).json({ success: false, message: 'Nama dan kebutuhan cahaya wajib diisi', data: null });
-        }
-        if (nama.length > 50) {
-            return res.status(400).json({ success: false, message: 'Nama kategori maksimal 50 karakter', data: null });
-        }
-        if (!['rendah', 'sedang', 'tinggi'].includes(kebutuhan_cahaya)) {
-            return res.status(400).json({ success: false, message: 'Kebutuhan cahaya harus rendah, sedang, atau tinggi', data: null });
+        const invalid = validate(req.body);
+        if (invalid) {
+            return res.status(400).json({ success: false, message: invalid, data: null });
         }
 
-        const existing = await db.query('SELECT * FROM kategori WHERE nama = $1', [nama]);
-        if (existing.rows.length > 0) {
+        const existing = await Kategori.findOne({ where: { nama } });
+        if (existing) {
             return res.status(409).json({ success: false, message: 'Kategori dengan nama tersebut sudah ada', data: null });
         }
 
-        const result = await db.query(
-            'INSERT INTO kategori (nama, deskripsi, kebutuhan_cahaya) VALUES ($1, $2, $3) RETURNING *',
-            [nama, deskripsi || '', kebutuhan_cahaya]
-        );
-
-        return res.status(201).json({
-            success: true,
-            message: 'Kategori berhasil ditambahkan',
-            data: result.rows[0]
-        });
+        const created = await Kategori.create({ nama, deskripsi: deskripsi || '', kebutuhan_cahaya });
+        return res.status(201).json({ success: true, message: 'Kategori berhasil ditambahkan', data: created });
     } catch (err) {
         console.error('Create kategori error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -62,37 +50,23 @@ async function update(req, res) {
     try {
         const { id } = req.params;
         const { nama, deskripsi, kebutuhan_cahaya } = req.body;
-
-        if (!nama || !kebutuhan_cahaya) {
-            return res.status(400).json({ success: false, message: 'Nama dan kebutuhan cahaya wajib diisi', data: null });
-        }
-        if (nama.length > 50) {
-            return res.status(400).json({ success: false, message: 'Nama kategori maksimal 50 karakter', data: null });
-        }
-        if (!['rendah', 'sedang', 'tinggi'].includes(kebutuhan_cahaya)) {
-            return res.status(400).json({ success: false, message: 'Kebutuhan cahaya harus rendah, sedang, atau tinggi', data: null });
+        const invalid = validate(req.body);
+        if (invalid) {
+            return res.status(400).json({ success: false, message: invalid, data: null });
         }
 
-        const check = await db.query('SELECT * FROM kategori WHERE id = $1', [id]);
-        if (check.rows.length === 0) {
+        const kategori = await Kategori.findByPk(id);
+        if (!kategori) {
             return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan', data: null });
         }
 
-        const existingName = await db.query('SELECT * FROM kategori WHERE nama = $1 AND id != $2', [nama, id]);
-        if (existingName.rows.length > 0) {
+        const sameName = await Kategori.findOne({ where: { nama, id: { [Op.ne]: kategori.id } } });
+        if (sameName) {
             return res.status(409).json({ success: false, message: 'Nama kategori sudah digunakan kategori lain', data: null });
         }
 
-        const result = await db.query(
-            'UPDATE kategori SET nama = $1, deskripsi = $2, kebutuhan_cahaya = $3 WHERE id = $4 RETURNING *',
-            [nama, deskripsi || '', kebutuhan_cahaya, id]
-        );
-
-        return res.status(200).json({
-            success: true,
-            message: 'Kategori berhasil diubah',
-            data: result.rows[0]
-        });
+        await kategori.update({ nama, deskripsi: deskripsi || '', kebutuhan_cahaya });
+        return res.status(200).json({ success: true, message: 'Kategori berhasil diubah', data: kategori });
     } catch (err) {
         console.error('Update kategori error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
@@ -102,14 +76,14 @@ async function update(req, res) {
 async function remove(req, res) {
     try {
         const { id } = req.params;
-        const check = await db.query('SELECT * FROM kategori WHERE id = $1', [id]);
-        if (check.rows.length === 0) {
+        const kategori = await Kategori.findByPk(id);
+        if (!kategori) {
             return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan', data: null });
         }
 
         // Cek apakah kategori masih digunakan oleh tanaman (KAT-04)
-        const tanamanCheck = await db.query('SELECT * FROM tanaman WHERE kategori_id = $1 LIMIT 1', [id]);
-        if (tanamanCheck.rows.length > 0) {
+        const dipakai = await Tanaman.findOne({ where: { kategori_id: kategori.id } });
+        if (dipakai) {
             return res.status(409).json({
                 success: false,
                 message: 'Kategori tidak dapat dihapus karena masih digunakan oleh data tanaman',
@@ -117,21 +91,12 @@ async function remove(req, res) {
             });
         }
 
-        await db.query('DELETE FROM kategori WHERE id = $1', [id]);
-        return res.status(200).json({
-            success: true,
-            message: 'Kategori berhasil dihapus',
-            data: null
-        });
+        await kategori.destroy();
+        return res.status(200).json({ success: true, message: 'Kategori berhasil dihapus', data: null });
     } catch (err) {
         console.error('Delete kategori error:', err);
         return res.status(500).json({ success: false, message: 'Internal server error', data: null });
     }
 }
 
-module.exports = {
-    getAll,
-    create,
-    update,
-    remove
-};
+module.exports = { getAll, create, update, remove };
