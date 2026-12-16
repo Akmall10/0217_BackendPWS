@@ -1,0 +1,3541 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PlantCare API",
+    "version": "1.0.0",
+    "description": "REST API aplikasi perawatan tanaman hias (Final Project Pengembangan Web Service). Daftar atau login lebih dulu, lalu tempel `accessToken` pada tombol Authorize (tanpa awalan `Bearer `). Akun admin awal: admin@plantcare.com."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Server aktif (localhost atau Vercel)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Sistem"
+    },
+    {
+      "name": "Autentikasi"
+    },
+    {
+      "name": "Kategori"
+    },
+    {
+      "name": "Jenis Perawatan"
+    },
+    {
+      "name": "Tanaman"
+    },
+    {
+      "name": "Jadwal Perawatan"
+    },
+    {
+      "name": "Jurnal Pertumbuhan"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Sistem"
+        ],
+        "summary": "Status ringkas layanan",
+        "security": [],
+        "operationId": "root",
+        "responses": {
+          "200": {
+            "description": "API berjalan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Sistem"
+        ],
+        "summary": "Pemeriksaan kesehatan layanan",
+        "security": [],
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Layanan aktif.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "example": "ok"
+                        },
+                        "timestamp": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Autentikasi"
+        ],
+        "summary": "Registrasi akun baru (peran user)",
+        "security": [],
+        "operationId": "register",
+        "description": "AUTH-01..03, AUTH-08. Password di-hash bcrypt; peran selalu `user`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AuthData"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Password minimal 8 karakter",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Email sudah terdaftar",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Autentikasi"
+        ],
+        "summary": "Login dan dapatkan access + refresh token",
+        "security": [],
+        "operationId": "login",
+        "description": "AUTH-04. Access token 15 menit, refresh token 7 hari.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AuthData"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Email dan password wajib diisi",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Email atau password salah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Email atau password salah",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "Autentikasi"
+        ],
+        "summary": "Perbarui access token",
+        "security": [],
+        "operationId": "refreshToken",
+        "description": "AUTH-06.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Refresh token wajib diisi",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refresh token tidak valid, dicabut, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Refresh token tidak valid atau sudah dicabut",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Pengguna tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Autentikasi"
+        ],
+        "summary": "Cabut refresh token",
+        "security": [],
+        "operationId": "logout",
+        "description": "AUTH-07. Selalu 200, juga bila token tidak dikirim.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logout berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kategori": {
+      "get": {
+        "tags": [
+          "Kategori"
+        ],
+        "summary": "Daftar kategori",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "listKategori",
+        "description": "KAT-02, KAT-05. Terurut nama naik.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cari pada nama dan deskripsi (tanpa membedakan huruf besar/kecil)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar kategori.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Kategori"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Kategori"
+        ],
+        "summary": "Tambah kategori (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "createKategori",
+        "description": "KAT-01, KAT-06.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KategoriInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kategori ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Kategori"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Nama dan kebutuhan cahaya wajib diisi",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya admin yang boleh mengakses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Memerlukan hak akses admin.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Kategori dengan nama tersebut sudah ada",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kategori/{id}": {
+      "put": {
+        "tags": [
+          "Kategori"
+        ],
+        "summary": "Ubah kategori (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "updateKategori",
+        "description": "KAT-03.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KategoriInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kategori diubah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Kategori"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Nama kategori maksimal 50 karakter",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya admin yang boleh mengakses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Memerlukan hak akses admin.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Kategori tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Nama kategori sudah digunakan kategori lain",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Kategori"
+        ],
+        "summary": "Hapus kategori (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "deleteKategori",
+        "description": "KAT-04. Ditolak 409 bila masih dipakai tanaman.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kategori dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya admin yang boleh mengakses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Memerlukan hak akses admin.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Kategori tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Kategori tidak dapat dihapus karena masih digunakan oleh data tanaman",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jenis-perawatan": {
+      "get": {
+        "tags": [
+          "Jenis Perawatan"
+        ],
+        "summary": "Daftar jenis perawatan",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "listJenisPerawatan",
+        "description": "JNS-02, JNS-05.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cari pada nama dan deskripsi"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar jenis perawatan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/JenisPerawatan"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Jenis Perawatan"
+        ],
+        "summary": "Tambah jenis perawatan (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "createJenisPerawatan",
+        "description": "JNS-01.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JenisPerawatanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Jenis perawatan ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/JenisPerawatan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Nama jenis perawatan wajib diisi",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya admin yang boleh mengakses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Memerlukan hak akses admin.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jenis perawatan dengan nama tersebut sudah ada",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jenis-perawatan/{id}": {
+      "put": {
+        "tags": [
+          "Jenis Perawatan"
+        ],
+        "summary": "Ubah jenis perawatan (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "updateJenisPerawatan",
+        "description": "JNS-03.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JenisPerawatanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Jenis perawatan diubah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/JenisPerawatan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Nama jenis perawatan wajib diisi",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya admin yang boleh mengakses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Memerlukan hak akses admin.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jenis perawatan tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Nama jenis perawatan sudah digunakan jenis lain",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Jenis Perawatan"
+        ],
+        "summary": "Hapus jenis perawatan (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "deleteJenisPerawatan",
+        "description": "JNS-04. Ditolak 409 bila masih dipakai jadwal.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jenis perawatan dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya admin yang boleh mengakses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Memerlukan hak akses admin.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jenis perawatan tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konflik data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jenis perawatan tidak dapat dihapus karena masih digunakan oleh jadwal perawatan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tanaman": {
+      "get": {
+        "tags": [
+          "Tanaman"
+        ],
+        "summary": "Daftar tanaman",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "listTanaman",
+        "description": "TAN-02, TAN-06. User melihat miliknya; admin melihat semua.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cari pada nama dan nama latin"
+          },
+          {
+            "name": "kategori_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Filter kategori"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar tanaman.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tanaman"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tanaman"
+        ],
+        "summary": "Tambah tanaman (user)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "createTanaman",
+        "description": "TAN-01. Tanggal tanam tidak boleh di masa depan (WIB).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TanamanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tanaman ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TanamanRow"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Tanggal tanam tidak boleh di masa depan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin hanya dapat melihat data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Admin hanya dapat melihat data ini",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Kategori tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tanaman/{id}": {
+      "get": {
+        "tags": [
+          "Tanaman"
+        ],
+        "summary": "Detail tanaman beserta jadwal dan jurnal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "getTanaman",
+        "description": "TAN-03, TAN-07.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail tanaman.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TanamanDetail"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik tanaman.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak. Anda tidak memiliki izin atas tanaman ini.",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Tanaman tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tanaman"
+        ],
+        "summary": "Ubah tanaman (pemilik)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "updateTanaman",
+        "description": "TAN-04.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TanamanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tanaman diubah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TanamanRow"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jumlah tanaman minimal 1",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Tanaman tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tanaman"
+        ],
+        "summary": "Hapus tanaman (pemilik)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "deleteTanaman",
+        "description": "TAN-05. Jadwal dan jurnal ikut terhapus (CASCADE).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tanaman dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Tanaman tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jadwal": {
+      "get": {
+        "tags": [
+          "Jadwal Perawatan"
+        ],
+        "summary": "Daftar jadwal perawatan",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "listJadwal",
+        "description": "JDW-02, JDW-03, JDW-07. Terurut tanggal_berikutnya naik.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cari pada nama tanaman atau jenis perawatan"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "aktif",
+                "nonaktif"
+              ]
+            },
+            "description": "Filter status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar jadwal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/JadwalList"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Jadwal Perawatan"
+        ],
+        "summary": "Tambah jadwal (user)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "createJadwal",
+        "description": "JDW-01.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JadwalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Jadwal ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Jadwal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Interval hari minimal 1",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jenis perawatan tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jadwal/{id}": {
+      "put": {
+        "tags": [
+          "Jadwal Perawatan"
+        ],
+        "summary": "Ubah jadwal (pemilik)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "updateJadwal",
+        "description": "JDW-05.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JadwalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Jadwal diubah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Jadwal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Semua field wajib diisi",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jadwal tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Jadwal Perawatan"
+        ],
+        "summary": "Hapus jadwal (pemilik)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "deleteJadwal",
+        "description": "JDW-06.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jadwal dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jadwal tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jadwal/{id}/selesai": {
+      "patch": {
+        "tags": [
+          "Jadwal Perawatan"
+        ],
+        "summary": "Tandai jadwal selesai",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "selesaiJadwal",
+        "description": "JDW-04. tanggal_berikutnya = hari ini (WIB) + interval_hari.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jadwal ditandai selesai.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Jadwal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Jadwal tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jurnal": {
+      "get": {
+        "tags": [
+          "Jurnal Pertumbuhan"
+        ],
+        "summary": "Daftar jurnal pertumbuhan",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "listJurnal",
+        "description": "JRN-02, JRN-03, JRN-06. Terurut tanggal terbaru dulu.",
+        "parameters": [
+          {
+            "name": "tanaman_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Filter tanaman"
+          },
+          {
+            "name": "kondisi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sehat",
+                "perlu perhatian",
+                "sakit"
+              ]
+            },
+            "description": "Filter kondisi"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Cari pada catatan"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar jurnal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/JurnalList"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Jurnal Pertumbuhan"
+        ],
+        "summary": "Tambah entri jurnal (user)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "createJurnal",
+        "description": "JRN-01.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JurnalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Entri ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Jurnal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Kondisi tidak valid",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Tanaman tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jurnal/{id}": {
+      "put": {
+        "tags": [
+          "Jurnal Pertumbuhan"
+        ],
+        "summary": "Ubah entri jurnal (pemilik)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "updateJurnal",
+        "description": "JRN-04. foto_path yang tidak dikirim mempertahankan nilai lama.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JurnalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Entri diubah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Jurnal"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validasi gagal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Tanggal jurnal tidak boleh di masa depan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Entri jurnal tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Jurnal Pertumbuhan"
+        ],
+        "summary": "Hapus entri jurnal (pemilik)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "operationId": "deleteJurnal",
+        "description": "JRN-05.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID data"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entri dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada, tidak valid, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Access token tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik data, atau admin mencoba mengubah data (hanya-baca).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Akses ditolak",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Entri jurnal tidak ditemukan",
+                    "data": null
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error",
+                  "example": {
+                    "success": false,
+                    "message": "Internal server error",
+                    "data": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "nullable": true,
+            "type": "object"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "nama",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "nama": {
+            "type": "string",
+            "example": "Akmal Prasetyo"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "akmal@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "example": "password123"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "admin@plantcare.com"
+          },
+          "password": {
+            "type": "string",
+            "example": "admin123"
+          }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": [
+          "refreshToken"
+        ],
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "user"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AuthData": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          }
+        }
+      },
+      "KategoriInput": {
+        "type": "object",
+        "required": [
+          "nama",
+          "kebutuhan_cahaya"
+        ],
+        "properties": {
+          "nama": {
+            "type": "string",
+            "maxLength": 50,
+            "example": "Kaktus"
+          },
+          "deskripsi": {
+            "type": "string",
+            "example": "Sukulen"
+          },
+          "kebutuhan_cahaya": {
+            "type": "string",
+            "enum": [
+              "rendah",
+              "sedang",
+              "tinggi"
+            ]
+          }
+        }
+      },
+      "Kategori": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "deskripsi": {
+            "type": "string"
+          },
+          "kebutuhan_cahaya": {
+            "type": "string",
+            "enum": [
+              "rendah",
+              "sedang",
+              "tinggi"
+            ]
+          }
+        }
+      },
+      "JenisPerawatanInput": {
+        "type": "object",
+        "required": [
+          "nama"
+        ],
+        "properties": {
+          "nama": {
+            "type": "string",
+            "maxLength": 50,
+            "example": "Menyemprot"
+          },
+          "satuan": {
+            "type": "string",
+            "example": "ml"
+          },
+          "deskripsi": {
+            "type": "string"
+          }
+        }
+      },
+      "JenisPerawatan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "satuan": {
+            "type": "string"
+          },
+          "deskripsi": {
+            "type": "string"
+          }
+        }
+      },
+      "TanamanInput": {
+        "type": "object",
+        "required": [
+          "kategori_id",
+          "nama",
+          "tanggal_tanam",
+          "jumlah"
+        ],
+        "properties": {
+          "kategori_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "nama": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Monstera"
+          },
+          "nama_latin": {
+            "type": "string",
+            "example": "Monstera deliciosa"
+          },
+          "tanggal_tanam": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-01-10"
+          },
+          "lokasi": {
+            "type": "string",
+            "example": "Teras"
+          },
+          "jumlah": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 2
+          },
+          "catatan": {
+            "type": "string"
+          }
+        }
+      },
+      "TanamanRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          },
+          "kategori_id": {
+            "type": "integer"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "nama_latin": {
+            "type": "string"
+          },
+          "tanggal_tanam": {
+            "type": "string",
+            "example": "2026-01-10T00:00:00.000Z",
+            "description": "Tanggal (tengah malam UTC)"
+          },
+          "lokasi": {
+            "type": "string"
+          },
+          "jumlah": {
+            "type": "integer"
+          },
+          "catatan": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Tanaman": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TanamanRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kategori_nama": {
+                "type": "string"
+              },
+              "owner_nama": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "JadwalInput": {
+        "type": "object",
+        "required": [
+          "tanaman_id",
+          "jenis_perawatan_id",
+          "interval_hari",
+          "tanggal_berikutnya"
+        ],
+        "properties": {
+          "tanaman_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "jenis_perawatan_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "interval_hari": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 3
+          },
+          "tanggal_berikutnya": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-01-10"
+          },
+          "jam_perawatan": {
+            "type": "string",
+            "example": "08:00",
+            "default": "08:00"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "aktif",
+              "nonaktif"
+            ],
+            "default": "aktif"
+          },
+          "catatan": {
+            "type": "string"
+          }
+        }
+      },
+      "Jadwal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "tanaman_id": {
+            "type": "integer"
+          },
+          "jenis_perawatan_id": {
+            "type": "integer"
+          },
+          "interval_hari": {
+            "type": "integer"
+          },
+          "tanggal_berikutnya": {
+            "type": "string",
+            "example": "2026-01-10T00:00:00.000Z",
+            "description": "Tanggal (tengah malam UTC)"
+          },
+          "jam_perawatan": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "aktif",
+              "nonaktif"
+            ]
+          },
+          "catatan": {
+            "type": "string"
+          }
+        }
+      },
+      "JadwalList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Jadwal"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tanaman_nama": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "integer"
+              },
+              "jenis_perawatan_nama": {
+                "type": "string"
+              },
+              "satuan": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "JurnalInput": {
+        "type": "object",
+        "required": [
+          "tanaman_id",
+          "tanggal",
+          "kondisi"
+        ],
+        "properties": {
+          "tanaman_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "tanggal": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-01-10"
+          },
+          "tinggi_cm": {
+            "type": "number",
+            "minimum": 0,
+            "example": 12.5
+          },
+          "jumlah_daun": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 6
+          },
+          "kondisi": {
+            "type": "string",
+            "enum": [
+              "sehat",
+              "perlu perhatian",
+              "sakit"
+            ]
+          },
+          "catatan": {
+            "type": "string"
+          },
+          "foto_path": {
+            "type": "string",
+            "example": "jurnal/a.jpg"
+          }
+        }
+      },
+      "Jurnal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "tanaman_id": {
+            "type": "integer"
+          },
+          "tanggal": {
+            "type": "string",
+            "example": "2026-01-10T00:00:00.000Z",
+            "description": "Tanggal (tengah malam UTC)"
+          },
+          "tinggi_cm": {
+            "type": "string",
+            "nullable": true,
+            "example": "12.5"
+          },
+          "jumlah_daun": {
+            "type": "integer",
+            "nullable": true
+          },
+          "kondisi": {
+            "type": "string"
+          },
+          "catatan": {
+            "type": "string"
+          },
+          "foto_path": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "JurnalList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Jurnal"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tanaman_nama": {
+                "type": "string"
+              },
+              "user_id": {
+                "type": "integer"
+              }
+            }
+          }
+        ]
+      },
+      "TanamanDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Tanaman"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kebutuhan_cahaya": {
+                "type": "string"
+              },
+              "jadwal": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JadwalList"
+                }
+              },
+              "jurnal": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Jurnal"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

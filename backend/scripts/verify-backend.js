@@ -39,9 +39,18 @@ assert(/^\d{4}-\d{2}-\d{2}$/.test(plusThree), 'Format addDaysFromTodayWIB() haru
 assert(plusThree > today, 'addDaysFromTodayWIB(3) harus lebih besar dari todayWIB()');
 assert.strictEqual(typeof adminReadOnly, 'function');
 
-// 4. Verifikasi modul aplikasi & registrasi route Express
+// 4. Verifikasi model Sequelize dan asosiasinya
+const models = require('../src/models');
+const expectedModels = ['User', 'RefreshToken', 'Kategori', 'JenisPerawatan', 'Tanaman', 'JadwalPerawatan', 'JurnalPertumbuhan'];
+for (const name of expectedModels) {
+    assert(models[name], `Model ${name} belum terdaftar di src/models/index.js`);
+}
+assert(models.Tanaman.associations.kategori && models.Tanaman.associations.owner, 'Asosiasi Tanaman belongsTo Kategori/User wajib ada');
+assert(models.Tanaman.associations.jadwal && models.Tanaman.associations.jurnal, 'Asosiasi Tanaman hasMany Jadwal/Jurnal wajib ada');
+assert(models.JadwalPerawatan.associations.jenisPerawatan, 'Asosiasi JadwalPerawatan belongsTo JenisPerawatan wajib ada');
+
+// 5. Verifikasi registrasi route Express
 const app = require('../server');
-const db = require('../src/db');
 const routerStack = app._router ? app._router.stack : [];
 const mountedPaths = routerStack
     .filter((layer) => layer.name === 'router' && layer.regexp)
@@ -55,9 +64,16 @@ for (const prefix of expectedPrefixes) {
     );
 }
 
+// 6. Verifikasi dokumentasi OpenAPI
+const spec = require('../docs/openapi.json');
+const operations = Object.values(spec.paths).reduce((total, item) => total + Object.keys(item).length, 0);
+assert.strictEqual(operations, 28, 'docs/openapi.json harus memuat 28 operasi');
+
 console.log('Verifikasi backend PlantCare BERHASIL:');
 console.log(`- ${expectedTables.length} tabel PostgreSQL tervalidasi di src/schema.sql`);
+console.log(`- ${expectedModels.length} model Sequelize beserta asosiasinya tervalidasi`);
 console.log(`- ${expectedPrefixes.length} grup endpoint REST API tervalidasi di server.js`);
+console.log(`- ${operations} operasi terdokumentasi di docs/openapi.json`);
 console.log(`- Helper tanggal WIB (${today} -> +3 hari: ${plusThree}) dan .env.example valid`);
 
-db.pool.end();
+models.sequelize.close();
