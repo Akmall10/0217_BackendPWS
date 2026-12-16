@@ -12,7 +12,9 @@ PlantCare membantu pengguna mencatat koleksi tanaman hias, menjadwalkan perawata
 
 | Komponen | Teknologi | Status |
 | --- | --- | --- |
-| **Backend REST API** | Node.js, Express.js, JWT (`jsonwebtoken`), `bcrypt`, `pg`, `cors`, `dotenv` | Selesai (Minggu 1) |
+| **Backend REST API** | Node.js, Express.js, Sequelize ORM, JWT (`jsonwebtoken`), `bcrypt`, `pg`, `cors`, `dotenv` | Selesai (Minggu 1), Sequelize dan Swagger (Minggu 2) |
+| **Dokumentasi API** | Swagger UI / OpenAPI 3.0.3 di `/api-docs` | Selesai (Minggu 2) |
+| **Deployment** | Vercel (backend) + Supabase (PostgreSQL) | Konfigurasi siap (Minggu 2) |
 | **Basis Data** | PostgreSQL (Cloud / Lokal) dengan relasi Foreign Key & `ON DELETE CASCADE` | Selesai (Minggu 1) |
 | **Aplikasi Android** | Kotlin, Jetpack Compose, Navigation Compose, MVVM, Retrofit | Menunggu giliran (Belum dikerjakan) |
 | **Penyimpanan Foto Jurnal** | Penyimpanan internal Android (`filesDir/jurnal/`) | Menunggu giliran (Belum dikerjakan) |
@@ -30,12 +32,27 @@ PlantCare membantu pengguna mencatat koleksi tanaman hias, menjadwalkan perawata
     ├── package.json
     ├── package-lock.json
     ├── server.js
+    ├── vercel.json
+    ├── docs/
+    │   ├── openapi.json
+    │   └── swagger.js
     ├── scripts/
     │   └── verify-backend.js
+    ├── tests/
+    │   └── swagger.test.js
     └── src/
         ├── db.js
         ├── schema.sql
         ├── seed.js
+        ├── models/
+        │   ├── index.js
+        │   ├── user.js
+        │   ├── refreshToken.js
+        │   ├── kategori.js
+        │   ├── jenisPerawatan.js
+        │   ├── tanaman.js
+        │   ├── jadwalPerawatan.js
+        │   └── jurnalPertumbuhan.js
         ├── controllers/
         │   ├── authController.js
         │   ├── jadwalController.js
@@ -53,6 +70,7 @@ PlantCare membantu pengguna mencatat koleksi tanaman hias, menjadwalkan perawata
         │   ├── kategoriRoutes.js
         │   └── tanamanRoutes.js
         └── utils/
+            ├── dateAttr.js
             └── helpers.js
 ```
 
@@ -60,7 +78,7 @@ PlantCare membantu pengguna mencatat koleksi tanaman hias, menjadwalkan perawata
 
 ## Skema Basis Data PostgreSQL
 
-Skema didefinisikan pada `backend/src/schema.sql` mengikuti ERD dan Kamus Data SRS PlantCare v1.1 (Lampiran B.2 & B.3):
+Skema didefinisikan pada `backend/src/schema.sql` (DDL dengan constraint `CHECK`, `UNIQUE`, `ON DELETE`) dan dipetakan ke 7 model Sequelize di `backend/src/models/` beserta asosiasinya. Skema mengikuti ERD dan Kamus Data SRS PlantCare v1.1 (Lampiran B.2 & B.3):
 
 1. `users` — akun pengguna dengan `role` (`admin` / `user`) dan `password_hash` (`bcrypt`).
 2. `refresh_tokens` — penyimpanan refresh token berumur 7 hari dengan status `revoked` (`ON DELETE CASCADE` ke `users`).
@@ -106,9 +124,14 @@ npm start
 # Menjalankan server mode pengembangan (auto-reload)
 npm run dev
 
-# Menjalankan verifikasi struktur skema, route, dan utilitas backend
+# Menjalankan verifikasi struktur skema, model, route, OpenAPI, dan utilitas backend
 npm run verify
+
+# Menjalankan smoke test Swagger dan proteksi JWT (tanpa database)
+npm test
 ```
+
+Setelah server berjalan, buka **http://localhost:5000/api-docs** untuk Swagger UI dan **http://localhost:5000/openapi.json** untuk dokumen OpenAPI.
 
 Akun admin awal yang dibuat oleh proses seeding (`AUTH-08`):
 - **Email:** `admin@plantcare.com`
@@ -168,6 +191,24 @@ Kode status HTTP yang digunakan: `200`, `201`, `400` (validasi), `401` (belum lo
 
 ---
 
+## Dokumentasi API (Swagger)
+
+- Swagger UI: `/api-docs`, dokumen OpenAPI 3.0.3: `/openapi.json` (28 operasi, skema request/response, skema keamanan Bearer JWT).
+- Cara mencoba: `POST /api/auth/login` (atau register), salin `accessToken`, klik **Authorize**, tempel token **tanpa** awalan `Bearer `, lalu jalankan endpoint dengan **Try it out**.
+- Aset Swagger UI (versi 5.36.0) dimuat dari jsDelivr sehingga browser membutuhkan akses internet.
+
+## Deployment (Vercel + Supabase)
+
+1. **Supabase**: buat project, lalu salin *Connection string* (Transaction pooler) dari *Project Settings > Database* sebagai `DATABASE_URL`.
+2. **Vercel**: impor repositori GitHub ini dan atur **Root Directory** ke `backend`.
+3. Isi Environment Variables: `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`.
+4. Deploy. Skema tabel dan seeding dibuat otomatis pada permintaan `/api/...` pertama (init database lazy), jadi tidak perlu menjalankan SQL manual.
+5. Uji: `https://<project>.vercel.app/api/health`, lalu buka `https://<project>.vercel.app/api-docs`.
+
+Server memakai SSL ke database bila `NODE_ENV=production`. Jangan memasukkan `.env` ke GitHub.
+
+---
+
 ## Progress Mingguan
 
 ### Minggu 1 — Backend REST API, Skema Database PostgreSQL, dan Seeding
@@ -224,7 +265,16 @@ Pengerjaan difokuskan pada seluruh lapisan server, basis data PostgreSQL, otoris
   - `4fccd2e` — Menambahkan skrip `backend/scripts/verify-backend.js` (`npm run verify`) untuk memvalidasi skema SQL, registrasi route, helper WIB, dan `.env.example`.
   - `83f0de3` — Menyusun dokumentasi awal proyek, arsitektur, skema database, dan panduan instalasi backend di `README.md`.
 
+### Minggu 2 — Sequelize ORM, Swagger, dan Persiapan Deployment
+
+- Migrasi seluruh akses data dari query `pg` mentah ke **Sequelize ORM**: 7 model dan asosiasi, controller ditulis ulang dengan perilaku endpoint yang sama.
+- Menambahkan **Swagger UI** (`/api-docs`) dan dokumen **OpenAPI** 28 operasi, plus smoke test `npm test`.
+- Menambahkan `vercel.json`, inisialisasi database lazy untuk Vercel, dan panduan deployment Vercel + Supabase.
+- Perbaikan: refresh token kini unik (`jwtid`), sehingga dua login pada detik yang sama tidak lagi gagal dengan 500.
+- Format tanggal di JSON kini konsisten `YYYY-MM-DDT00:00:00.000Z` di zona waktu server mana pun.
+
 ### Minggu Berikutnya (Rencana)
+- Deploy ke Vercel dan Supabase, lalu uji `/api-docs` secara online.
 - Implementasi aplikasi Android berbasis Kotlin, Jetpack Compose, Navigation Compose, arsitektur MVVM, dan Retrofit client.
 - Integrasi autentikasi otomatis (interceptor JWT & refresh token) dan penyesuaian UI berbasis peran (`ROL-02`).
 - Implementasi fitur **Penyimpanan File Lokal** foto jurnal (`FIL-01`..`FIL-05`, `JRN-07`).
