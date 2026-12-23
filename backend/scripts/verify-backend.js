@@ -69,9 +69,21 @@ const spec = require('../docs/openapi.json');
 const operations = Object.values(spec.paths).reduce((total, item) => total + Object.keys(item).length, 0);
 assert.strictEqual(operations, 28, 'docs/openapi.json harus memuat 28 operasi');
 
+// 7. Verifikasi layered architecture (Controller -> Service -> Repository)
+const modules = ['auth', 'kategori', 'jenisPerawatan', 'tanaman', 'jadwal', 'jurnal'];
+for (const name of modules) {
+    const repo = require(`../src/repositories/${name}Repository`);
+    const service = require(`../src/services/${name}Service`);
+    const controller = require(`../src/controllers/${name}Controller`);
+    assert.strictEqual(typeof repo, 'object', `Repository ${name}Repository wajib ada`);
+    assert.strictEqual(typeof service, 'object', `Service ${name}Service wajib ada`);
+    assert.strictEqual(typeof controller, 'object', `Controller ${name}Controller wajib ada`);
+}
+
 console.log('Verifikasi backend PlantCare BERHASIL:');
 console.log(`- ${expectedTables.length} tabel PostgreSQL tervalidasi di src/schema.sql`);
 console.log(`- ${expectedModels.length} model Sequelize beserta asosiasinya tervalidasi`);
+console.log(`- ${modules.length} modul layered architecture (controller, service, repository) tervalidasi`);
 console.log(`- ${expectedPrefixes.length} grup endpoint REST API tervalidasi di server.js`);
 console.log(`- ${operations} operasi terdokumentasi di docs/openapi.json`);
 console.log(`- Helper tanggal WIB (${today} -> +3 hari: ${plusThree}) dan .env.example valid`);

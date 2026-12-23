@@ -10,6 +10,8 @@
     "verify": "node scripts/verify-backend.js",
     "test": "npm run test:swagger && npm run test:jest",
     "test:swagger": "node --test tests/swagger.test.js",
+    "test:unit": "jest tests/unit",
+    "test:integration": "jest --runInBand tests/integration",
     "test:jest": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage"
   },
