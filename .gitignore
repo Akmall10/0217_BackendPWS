@@ -33,3 +33,4 @@ srs_extracted.txt
 
 # Vercel
 .vercel
+coverage/
