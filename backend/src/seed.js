@@ -7,12 +7,16 @@ async function seedDatabase() {
         await syncSchema();
 
         // Seed Admin user (AUTH-08)
-        const adminEmail = 'admin@plantcare.com';
+        const adminEmail = (process.env.ADMIN_EMAIL || 'admin@plantcare.com').trim().toLowerCase();
+        const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+        if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.env.ADMIN_PASSWORD) {
+            console.warn('PERINGATAN: ADMIN_PASSWORD belum disetel di environment production; memakai password default.');
+        }
         const adminExists = await User.findOne({ where: { email: adminEmail } });
         if (!adminExists) {
-            const hashedPassword = await bcrypt.hash('admin123', 10);
+            const hashedPassword = await bcrypt.hash(adminPassword, 10);
             await User.create({ nama: 'Administrator', email: adminEmail, password_hash: hashedPassword, role: 'admin' });
-            console.log('Admin user seeded: admin@plantcare.com');
+            console.log(`Admin user seeded: ${adminEmail}`);
         }
 
         // Seed Jenis Perawatan (JNS-06)

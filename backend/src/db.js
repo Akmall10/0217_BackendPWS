@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
-const isProduction = process.env.NODE_ENV === 'production';
+const useSsl = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 
 // Konfigurasi koneksi dibaca dari DATABASE_URL (lokal maupun Supabase).
 // Parameter sslmode dihapus dari URL karena SSL diatur lewat dialectOptions.
@@ -20,7 +20,7 @@ const sequelize = new Sequelize(buildConnectionUrl(), {
     dialectModule: pg,
     logging: false,
     define: { timestamps: false },
-    dialectOptions: isProduction ? { ssl: { require: true, rejectUnauthorized: false } } : {}
+    dialectOptions: useSsl ? { ssl: { require: true, rejectUnauthorized: false } } : {}
 });
 
 // Membuat tabel dari schema.sql (idempotent: CREATE TABLE IF NOT EXISTS).

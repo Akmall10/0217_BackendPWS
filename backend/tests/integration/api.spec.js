@@ -11,6 +11,8 @@ Object.assign(process.env, {
     NODE_ENV: 'test',
     JWT_SECRET: 'test-access',
     JWT_REFRESH_SECRET: 'test-refresh',
+    ADMIN_EMAIL: 'admin@plantcare.com',
+    ADMIN_PASSWORD: 'admin123',
     AUTH_RATE_LIMIT_MAX: '1000',
     RATE_LIMIT_MAX: '1000'
 });
